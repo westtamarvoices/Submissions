@@ -210,7 +210,21 @@ Browser local storage is the only store. It is limited in size, can be cleared w
 
 **Retain as a design mock-up and a planning calculator; replace its data and calculation layers.** Its screen structure maps well onto the planned Home Assistant dashboards, and its honest labelling should be carried forward. Fix problems 1 to 5 before trusting any savings figure, and do not extend it into the operational system, which should take measured data from Home Assistant.
 
-**Still to do:** a code-level review of the HTML source (security, `localStorage` handling, CSV escaping, accessibility and mobile layout) once the file itself is supplied.
+### 5A.6 Corrected rebuild (6 December 2026)
+
+Because the source was not supplied, a corrected version was rebuilt from the prototype's screen layout: `home-energy/prototype/index.html`. It is still simulation only, sends no commands and makes no network requests (a Content Security Policy blocks them). It fixes problems 1 to 11:
+
+- The savings log takes peak and off-peak battery output separately. It subtracts the feed-in tariff forgone on stored solar and the cost of grid charging, applies wear, and values weekend "peak" entries at the off-peak rate. Export income is shown separately. The worked example in 5A.3 gives $1.16 (weekday) and $0.39 (weekend).
+- Tariff windows are held in AEST and shown in local time on the plan date, including daylight saving.
+- The planner shows the per-kWh grid-charging test (peak − off-peak ÷ efficiency − wear) and recommends no grid charging when it fails, on weekends, or in self-consumption mode. Outage preparation shows what charging will cost.
+- Validation covers reserve < target, the installer's reserve, value ranges, and evening use within daily use.
+- Car charging respects the 1.4 kW minimum and the charger's maximum.
+- Capacity is shown as nominal vs estimated usable, and battery health is labelled as an app estimate.
+- CSV import is added (merges by date and reports skipped rows), alongside export and copy. Stored data is versioned.
+
+It was tested in Chromium at phone width in light and dark mode: no script errors, worked example reproduced, CSV round-trip, invalid-row rejection and reload persistence. Settings and the log are still saved in one browser only, so regular CSV export remains essential.
+
+**Still to do:** compare against the original source, if it is supplied, for any features the screen text did not show.
 
 ---
 
@@ -424,7 +438,7 @@ All of these steps are **read-only**. None of them opens equipment or changes an
 
 **Next tasks for whoever continues.**
 
-1. Fix the prototype's savings calculation (section 5A, problems 1 to 5) and review its HTML source once supplied.
+1. The prototype has been rebuilt with corrected calculations (section 5A.6). Compare it with the original source if supplied.
 2. After the owner's Stage 2 results, write the HA configuration: VLAN rules, the integration config, tariff helpers in AEST, and a stale-data template sensor.
 3. Implement the decision engine with tests: a tariff calendar with daylight saving, a value-per-kWh table (section 9.2), a configurable wear cost, a reserve floor, and plain-English explanations.
 4. Re-verify specifications against the manuals. They could not be fetched in this session.

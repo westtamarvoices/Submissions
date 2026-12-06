@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Home Energy</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1ee,#121614);--panel:light-dark(#fff,#1b211e);--ink:light-dark(#14201a,#e6ece8);--muted:light-dark(#4f5d56,#a3b1aa);--line:light-dark(#cdd6d0,#33403a);--sun:light-dark(#9a6400,#f0b13e);--batt:light-dark(#1d6b4f,#5ccf9f);--grid:light-dark(#2f4f8f,#8fb0f0);--warn:light-dark(#a3301c,#f08a73);--warnbg:light-dark(#fbeae6,#3a201b);--simbg:light-dark(#fff4d6,#3a3016)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 56px max(16px,env(safe-area-inset-right));padding-top:max(16px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;margin:4px 0}h2{font-size:21px;margin:0 0 4px}h3{font-size:16px;margin:12px 0 4px}
+p{margin:0 0 8px;max-width:70ch}.muted{color:var(--muted);font-size:14px}
+.sim{background:var(--simbg);border:2px solid var(--sun);border-radius:8px;padding:10px 14px;font-weight:700}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:3px}
+.f small{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:2px}
+input,select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[aria-invalid=true]{border-color:var(--warn);outline:1px solid var(--warn)}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--batt);background:var(--batt);color:var(--panel);cursor:pointer}
+button.ghost{background:transparent;color:var(--batt)}
+:focus-visible{outline:3px solid var(--grid);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.flow{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-areas:". sun ." "batt home grid";gap:10px;margin:8px 0}
+.node{border:2px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.node b{display:block;font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.node span{font-size:14px;color:var(--muted)}
+.n-sun{grid-area:sun;border-color:var(--sun)}.n-batt{grid-area:batt;border-color:var(--batt)}.n-home{grid-area:home}.n-grid{grid-area:grid;border-color:var(--grid)}
+.out{background:var(--bg);border-radius:8px;padding:12px;margin-top:10px}
+.out ul{margin:6px 0 0;padding-left:20px}.out li{margin:3px 0;max-width:72ch}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.alerts:empty{display:none}.alerts{display:flex;flex-direction:column;gap:6px}
+.alert{background:var(--warnbg);color:var(--warn);border-left:4px solid var(--warn);padding:8px 12px;border-radius:4px;font-size:14px;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-size:13px;color:var(--muted)}
+td button{min-height:36px;padding:4px 10px;font-size:13px}
+.est{font-size:12px;font-weight:700;color:var(--sun);border:1px solid var(--sun);border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}
+@media(max-width:520px){.flow{grid-template-columns:1fr 1fr;grid-template-areas:"sun home" "batt grid"}.node b{font-size:20px}h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Home Energy</h1>
+  <p class="muted">Energizer HP-6M · 6.64 kW solar · 6.14 kWh nominal battery (usable capacity unverified)</p>
+  <p class="sim" role="note">SIMULATION ONLY. No equipment is connected and no commands are sent. Every figure below comes from values you enter.</p>
+</header>
+<div class="alerts" id="alerts" role="alert" aria-live="polite"></div>
+
+<section aria-labelledby="h-dash">
+  <h2 id="h-dash">Energy dashboard</h2>
+  <p class="muted">Shows what the battery would do in its normal self-consumption mode for the simulated readings. Battery power is limited to the inverter rating.</p>
+  <div class="flow" aria-live="polite">
+    <div class="node n-sun"><span>Solar</span><b id="vSun"></b></div>
+    <div class="node n-batt"><span id="battLbl">Battery</span><b id="vBatt"></b><span id="vSoc"></span></div>
+    <div class="node n-home"><span>Home</span><b id="vHome"></b></div>
+    <div class="node n-grid"><span id="gridLbl">Grid</span><b id="vGrid"></b></div>
+  </div>
+  <p id="vSurplus" class="muted"></p>
+  <div class="grid">
+    <div class="f"><label for="solarKw">Simulated solar (kW)</label><input id="solarKw" type="number" inputmode="decimal" min="0" max="6.64" step="0.1" value="3.2"></div>
+    <div class="f"><label for="loadKw">Simulated home use (kW)</label><input id="loadKw" type="number" inputmode="decimal" min="0" max="20" step="0.1" value="1.1"></div>
+    <div class="f"><label for="soc">Battery charge (%)</label><input id="soc" type="number" inputmode="numeric" min="0" max="100" step="1" value="62"></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-rates">
+  <h2 id="h-rates">Tariff and battery settings</h2>
+  <p class="muted">Prefilled with Aurora Tariff 93 rates published from 1 July 2026. Check them against your bill. Peak hours are weekdays 7–10 am and 4–9 pm Australian Eastern Standard Time, which is 8–11 am and 5–10 pm during daylight saving. Weekends are off-peak all day. Public holidays are not handled.</p>
+  <div class="grid">
+    <div class="f"><label for="peak">Peak (c/kWh)</label><input id="peak" type="number" inputmode="decimal" min="0" step="0.0001" value="36.1878"></div>
+    <div class="f"><label for="offpeak">Off-peak (c/kWh)</label><input id="offpeak" type="number" inputmode="decimal" min="0" step="0.0001" value="17.02"></div>
+    <div class="f"><label for="fit">Feed-in (c/kWh)</label><input id="fit" type="number" inputmode="decimal" min="0" step="0.001" value="9.276"></div>
+    <div class="f"><label for="rte">Round-trip efficiency (%)</label><input id="rte" type="number" inputmode="numeric" min="50" max="100" step="1" value="94"><small>Manual figure, about 94%. Not yet measured on your unit.</small></div>
+    <div class="f"><label for="wear">Battery wear cost (c/kWh)</label><input id="wear" type="number" inputmode="decimal" min="0" step="0.1" value="0"><small>Cost of wear per kWh delivered. Set your own figure.</small></div>
+    <div class="f"><label for="usable">Usable capacity for planning (kWh)</label><input id="usable" type="number" inputmode="decimal" min="0.5" max="6.14" step="0.01" value="5.83"><small>5.83 is the reported original figure, unverified. A 2021 battery will now hold less.</small></div>
+    <div class="f"><label for="maxKw">Battery power limit (kW)</label><input id="maxKw" type="number" inputmode="decimal" min="0.5" max="3.6" step="0.1" value="3.6"></div>
+    <div class="f"><label for="instReserve">Installer's reserve (%), if known</label><input id="instReserve" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="Not known"></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-plan">
+  <h2 id="h-plan">Battery schedule, outage reserve and forecast planner</h2>
+  <p class="muted">Recommendations only. The forecast is entered by hand, not live weather. Assumes the battery starts the plan day at its reserve.</p>
+  <div class="grid">
+    <div class="f"><label for="strategy">Strategy</label><select id="strategy"><option value="self">Self-consumption</option><option value="tariff">Tariff optimisation</option><option value="outage">Outage preparation</option></select></div>
+    <div class="f"><label for="reserve">Reserve (%)</label><input id="reserve" type="number" inputmode="numeric" min="0" max="99" step="1" value="20"></div>
+    <div class="f"><label for="target">Target (%)</label><input id="target" type="number" inputmode="numeric" min="1" max="100" step="1" value="100"></div>
+    <div class="f"><label for="planDate">Plan for</label><input id="planDate" type="date"></div>
+    <div class="f"><label for="solarDay">Solar estimate (kWh)</label><input id="solarDay" type="number" inputmode="decimal" min="0" step="0.1" value="12"></div>
+    <div class="f"><label for="demandDay">Home use, whole day (kWh)</label><input id="demandDay" type="number" inputmode="decimal" min="0" step="0.1" value="14"></div>
+    <div class="f"><label for="dayShare">Share of home use while solar is generating (%)</label><input id="dayShare" type="number" inputmode="numeric" min="0" max="100" step="1" value="35"></div>
+    <div class="f"><label for="eveDemand">Home use in the evening peak (kWh)</label><input id="eveDemand" type="number" inputmode="decimal" min="0" step="0.1" value="6"><small>4–9 pm standard time; 5–10 pm daylight time.</small></div>
+  </div>
+  <div class="out" aria-live="polite">
+    <div class="grid">
+      <div><span class="muted">Proposed grid charging</span><div class="big" id="pCharge"></div></div>
+      <div><span class="muted">Proposed discharge start</span><div class="big" id="pDis"></div></div>
+      <div><span class="muted">Estimated battery benefit</span><div class="big" id="pBen"></div></div>
+    </div>
+    <h3>Why</h3><ul id="pWhy"></ul>
+  </div>
+</section>
+
+<section aria-labelledby="h-health">
+  <h2 id="h-health">Battery health and Volvo charging</h2>
+  <div class="grid">
+    <div class="f"><label for="measured">Measured usable capacity (kWh, optional)</label><input id="measured" type="number" inputmode="decimal" min="0" max="6.14" step="0.01" placeholder="Not measured"><small>Energy delivered between two charge levels, scaled to 0–100%.</small></div>
+    <div class="f"><label for="carMax">Car charger maximum (kW)</label><input id="carMax" type="number" inputmode="decimal" min="1.4" max="7.4" step="0.1" value="2.3"><small>2.3 kW is typical for a 10 A portable cable.</small></div>
+    <div class="f"><label for="carFirst">Solar surplus goes to</label><select id="carFirst"><option value="batt">Battery first, then car</option><option value="car">Car first, then battery</option></select></div>
+  </div>
+  <div class="out" aria-live="polite"><ul id="hOut"></ul></div>
+</section>
+
+<section aria-labelledby="h-log">
+  <h2 id="h-log">Daily and monthly savings log</h2>
+  <p class="muted">Enter measured daily battery energy. Battery savings value each kWh at the rate it displaced, subtract the feed-in tariff that stored solar would have earned and the cost of grid charging, then subtract wear. Export income is shown separately because it comes from solar, not the battery. Grid charging is assumed to happen off-peak. Recalculated with the current rates above. Fixed charges are excluded.</p>
+  <div class="grid">
+    <div class="f"><label for="lDate">Date</label><input id="lDate" type="date"></div>
+    <div class="f"><label for="lPeak">Battery used in peak hours (kWh)</label><input id="lPeak" type="number" inputmode="decimal" min="0" step="0.01" value="0"></div>
+    <div class="f"><label for="lOff">Battery used off-peak (kWh)</label><input id="lOff" type="number" inputmode="decimal" min="0" step="0.01" value="0"></div>
+    <div class="f"><label for="lSolar">Solar charged into battery (kWh)</label><input id="lSolar" type="number" inputmode="decimal" min="0" step="0.01" value="0"></div>
+    <div class="f"><label for="lGrid">Grid charged into battery (kWh)</label><input id="lGrid" type="number" inputmode="decimal" min="0" step="0.01" value="0"></div>
+    <div class="f"><label for="lExp">Exported to grid (kWh)</label><input id="lExp" type="number" inputmode="decimal" min="0" step="0.01" value="0"></div>
+  </div>
+  <div class="row">
+    <button id="save" type="button">Save daily entry</button>
+    <button id="exp" class="ghost" type="button">Export CSV</button>
+    <button id="copy" class="ghost" type="button">Copy CSV</button>
+    <label class="ghost" for="imp" style="margin:0"><span class="muted">Import CSV</span></label><input id="imp" type="file" accept=".csv,text/csv" style="max-width:240px">
+  </div>
+  <p id="logMsg" class="muted" role="status" aria-live="polite"></p>
+  <h3>Days</h3>
+  <div class="scroll"><table><thead><tr><th>Date</th><th>Peak</th><th>Off-peak</th><th>Solar in</th><th>Grid in</th><th>Battery saving</th><th>After wear</th><th>Export income</th><th><span class="muted">Action</span></th></tr></thead><tbody id="days"></tbody></table></div>
+  <p id="wkNote" class="muted"></p>
+  <h3>Months</h3>
+  <div class="scroll"><table><thead><tr><th>Month</th><th>Days</th><th>Battery saving</th><th>After wear</th><th>Export income</th></tr></thead><tbody id="months"></tbody></table></div>
+</section>
+
+<p class="muted" id="storeNote"></p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='homeEnergy.v2', ZONE='Australia/Hobart', ORIG_USABLE=5.83, MFG=new Date(2021,5,15), CAR_MIN=1.4;
+const FIELDS=['solarKw','loadKw','soc','peak','offpeak','fit','rte','wear','usable','maxKw','instReserve','strategy','reserve','target','solarDay','demandDay','dayShare','eveDemand','measured','carMax','carFirst'];
+let log=[], storeOK=true;
+
+const num=id=>{const v=$(id).value.trim();return v===''?NaN:Number(v)};
+const kw=v=>v.toFixed(2)+' kW', kwh=v=>v.toFixed(2)+' kWh';
+const money=c=>(c<0?'−$':'$')+Math.abs(c/100).toFixed(2);
+const li=t=>{const e=document.createElement('li');e.textContent=t;return e};
+const td=t=>{const e=document.createElement('td');e.textContent=t;return e};
+
+/* Hobart calendar helpers: tariff windows are defined in AEST (UTC+10). */
+function hobartParts(d){const o={};for(const p of new Intl.DateTimeFormat('en-AU',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).formatToParts(d))o[p.type]=p.value;return o}
+function ymd(d){const p=hobartParts(d);return `${p.year}-${p.month}-${p.day}`}
+function offsetOn(dateStr){const d=new Date(dateStr+'T02:00:00Z');const a=new Date(d.toLocaleString('en-US',{timeZone:ZONE})),b=new Date(d.toLocaleString('en-US',{timeZone:'UTC'}));return Math.round((a-b)/36e5)}
+function isWeekend(dateStr){const [y,m,d]=dateStr.split('-').map(Number);const w=new Date(Date.UTC(y,m-1,d)).getUTCDay();return w===0||w===6}
+function fmtHour(h){h=((h%24)+24)%24;const H=Math.floor(h),M=Math.round((h-H)*60)%60,ap=H<12?'am':'pm',h12=H%12||12;return `${h12}:${String(M).padStart(2,'0')} ${ap}`}
+function aestToLocal(h,dateStr){const dst=offsetOn(dateStr)===11;return {t:fmtHour(h+(dst?1:0)),dst}}
+
+function validate(){
+  const errs=[];const bad=new Set();
+  const chk=(id,ok,msg)=>{if(!ok){errs.push(msg);bad.add(id)}};
+  for(const id of ['solarKw','loadKw','soc','peak','offpeak','fit','rte','wear','usable','maxKw','reserve','target','solarDay','demandDay','dayShare','eveDemand','carMax'])chk(id,Number.isFinite(num(id))&&num(id)>=Number($(id).min||0)&&(!$(id).max||num(id)<=Number($(id).max)),`${$(id).labels[0].firstChild.textContent.trim()}: enter a value between ${$(id).min||0} and ${$(id).max||'any'}.`);
+  const r=num('reserve'),t=num('target'),ir=num('instReserve');
+  chk('target',!(r>=t),'Reserve must be lower than the target.');
+  if(Number.isFinite(ir))chk('reserve',r>=ir,`Reserve is below the installer's setting of ${ir}%. The app will not plan below it.`);
+  chk('eveDemand',!(num('eveDemand')>num('demandDay')),'Evening peak use cannot exceed the whole day’s use.');
+  const m=num('measured');if(Number.isFinite(m))chk('measured',m>0&&m<=6.14,'Measured capacity must be between 0 and 6.14 kWh.');
+  for(const id of FIELDS){const el=$(id);if(el.tagName==='INPUT')el.setAttribute('aria-invalid',bad.has(id)?'true':'false')}
+  return errs;
+}
+
+function dashboard(){
+  const s=num('solarKw'),l=num('loadKw'),soc=num('soc'),mx=num('maxKw'),r=num('reserve'),t=num('target');
+  const net=s-l;let b=0,g=0,state='Idle';
+  if(net>=0){b=soc<t?Math.min(net,mx):0;g=-(net-b);state=b>0?'Charging':'Idle (at target)'}
+  else{const need=-net;b=soc>r?-Math.min(need,mx):0;g=need+b;state=b<0?'Discharging':'Idle (at reserve)'}
+  $('vSun').textContent=kw(s);$('vHome').textContent=kw(l);
+  $('vBatt').textContent=kw(Math.abs(b));$('battLbl').textContent='Battery: '+state;$('vSoc').textContent=soc.toFixed(0)+'% charged';
+  $('vGrid').textContent=kw(Math.abs(g));$('gridLbl').textContent=g>0.005?'Grid: importing':g<-0.005?'Grid: exporting':'Grid: nil';
+  $('vSurplus').textContent=`Solar minus home use: ${kw(net)}. Surplus left after the battery: ${kw(Math.max(0,-g))}.`;
+  return {net,exportKw:Math.max(0,-g),battKw:b};
+}
+
+function plan(){
+  const P=num('peak'),O=num('offpeak'),F=num('fit'),n=num('rte')/100,W0=num('wear'),U=num('usable'),mx=num('maxKw');
+  const r=num('reserve'),t=num('target'),strat=$('strategy').value,date=$('planDate').value||ymd(new Date(Date.now()+864e5));
+  const solar=num('solarDay'),dem=num('demandDay'),share=num('dayShare')/100,eve=num('eveDemand');
+  const weekend=isWeekend(date),why=[];
+  const W=U*(t-r)/100; /* deliverable kWh between reserve and target */
+  const dayUse=dem*share, surplus=Math.max(0,solar-dayUse);
+  const fromSolar=Math.min(surplus*n,W), solarIn=fromSolar/n;
+  const eveNeed=weekend?0:eve;
+  const gridValue=P-O/n-W0;
+  let gridOut=0;
+  if(strat==='tariff'&&!weekend){const short=Math.max(0,Math.min(eveNeed,W)-fromSolar);if(short>0&&gridValue>0)gridOut=short}
+  if(strat==='outage')gridOut=Math.max(0,W-fromSolar);
+  const gridIn=gridOut/n, stored=fromSolar+gridOut;
+  const toPeak=Math.min(stored,eveNeed);
+  const offNeed=Math.max(0,dem-Math.min(dayUse,solar)-eveNeed);
+  const toOff=Math.min(stored-toPeak,offNeed);
+  const benefit=toPeak*P+toOff*O-solarIn*F-gridIn*O-W0*(toPeak+toOff);
+  /* charging window: weekday off-peak 10 am–4 pm AEST, finishing before the evening peak */
+  if(gridIn>0){const hrs=gridIn/mx;const startA=Math.max(10,16-hrs-0.25);const L=aestToLocal(startA,date);
+    $('pCharge').textContent=`${kwh(gridIn)} from ${L.t}`;
+    why.push(hrs>6?`Charging ${kwh(gridIn)} at ${mx} kW takes ${hrs.toFixed(1)} hours, longer than the 10 am–4 pm off-peak window, so the battery will not fill completely.`:`Grid charging of ${kwh(gridIn)} at up to ${mx} kW takes about ${(hrs*60).toFixed(0)} minutes, timed to finish before the evening peak${L.dst?' (times shown in daylight saving time)':''}.`);
+  } else $('pCharge').textContent='None';
+  if(weekend){$('pDis').textContent='Whenever needed';why.push('Weekends are off-peak all day, so there is no peak to save the battery for. Self-consumption is best, and grid charging can never pay.')}
+  else if(strat==='self'){$('pDis').textContent='Whenever needed';why.push('Self-consumption: the battery charges from surplus solar and discharges whenever home use exceeds solar. No grid charging.')}
+  else{const L=aestToLocal(16,date);$('pDis').textContent=L.t;why.push(`Hold the stored energy for the evening peak, which starts at ${L.t}${L.dst?' daylight saving time (4 pm standard time)':''}. Holding requires the battery’s own schedule; this app cannot set it.`)}
+  why.push(`Solar surplus after daytime home use is about ${kwh(surplus)}; ${kwh(solarIn)} of it fits in the battery between ${r}% and ${t}% (${kwh(W)} usable at ${(n*100).toFixed(0)}% efficiency).`);
+  if(strat==='tariff'&&!weekend){why.push(gridValue>0?`Grid charging pays ${gridValue.toFixed(1)} c per kWh delivered at peak: ${P} c peak − ${O} c off-peak ÷ ${(n*100).toFixed(0)}% efficiency − ${W0} c wear.`:`Grid charging would lose ${(-gridValue).toFixed(1)} c per kWh after losses and wear, so none is recommended.`);
+    if(gridOut===0&&gridValue>0)why.push('Solar is expected to cover the evening peak, so no grid charging is needed.')}
+  if(strat==='outage')why.push(`Outage preparation fills the battery to ${t}% regardless of price. Grid charging costs about ${money(gridIn*O)}. Raise the reserve as well, so the battery keeps energy for an outage.`);
+  why.push(`Benefit = ${kwh(toPeak)} at peak × ${P} c + ${kwh(toOff)} off-peak × ${O} c − ${kwh(solarIn)} solar stored × ${F} c feed-in forgone − ${kwh(gridIn)} grid charging × ${O} c − wear.`);
+  if(W0===0)why.push('Wear cost is set to 0 c/kWh, so this ignores battery wear.');
+  $('pBen').textContent=money(benefit);
+  $('pWhy').replaceChildren(...why.map(li));
+}
+
+function health(d){
+  const out=[],m=num('measured'),age=(Date.now()-MFG)/(365.25*864e5);
+  out.push(`Battery age: ${age.toFixed(1)} years since manufacture (15 June 2021, from the brief; check the nameplate).`);
+  if(Number.isFinite(m))out.push(`Estimated health: ${(m/ORIG_USABLE*100).toFixed(0)}% of the reported original ${ORIG_USABLE} kWh usable. This is an estimate calculated by the app, not a battery management system reading.`);
+  else out.push('Health not estimated. Enter a measured usable capacity first. The battery’s own health register is not reliable (it reads 100%).');
+  const max=num('carMax'),carFirst=$('carFirst').value==='car';
+  const avail=carFirst?Math.max(0,d.net):d.exportKw;
+  const rate=avail>=CAR_MIN?Math.min(avail,max):0;
+  out.push(rate>0?`The car could charge at ${kw(rate)} from surplus solar.`:`Surplus of ${kw(avail)} is below the car’s minimum of about ${CAR_MIN} kW (6 A), so it cannot be used for charging.`);
+  out.push(`Charging the car from solar instead of off-peak saves ${(num('offpeak')-num('fit')).toFixed(1)} c per kWh (off-peak rate minus the feed-in forgone).`);
+  $('hOut').replaceChildren(...out.map(li));
+}
+
+/* savings log */
+function entryCalc(e){
+  const P=num('peak'),O=num('offpeak'),F=num('fit'),Wc=num('wear');const we=isWeekend(e.date);
+  const peakRate=we?O:P;const s=e.peak*peakRate+e.off*O-e.solar*F-e.grid*O;
+  return {save:s,net:s-Wc*(e.peak+e.off),exp:e.exp*F,weekendFix:we&&e.peak>0};
+}
+function renderLog(){
+  const rows=[...log].sort((a,b)=>b.date.localeCompare(a.date));const tb=$('days');tb.replaceChildren();
+  const months={};
+  for(const e of rows){const c=entryCalc(e);const tr=document.createElement('tr');
+    tr.append(td(e.date+(c.weekendFix?' *':'')),td(e.peak.toFixed(2)),td(e.off.toFixed(2)),td(e.solar.toFixed(2)),td(e.grid.toFixed(2)),td(money(c.save)),td(money(c.net)),td(money(c.exp)));
+    const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent='Delete';b.setAttribute('aria-label','Delete entry for '+e.date);
+    b.addEventListener('click',()=>{log=log.filter(x=>x.date!==e.date);persist();renderLog();$('logMsg').textContent='Deleted '+e.date+'.'});
+    const c2=document.createElement('td');c2.append(b);tr.append(c2);tb.append(tr);
+    const k=e.date.slice(0,7);const m=months[k]||(months[k]={n:0,s:0,w:0,x:0});m.n++;m.s+=c.save;m.w+=c.net;m.x+=c.exp}
+  if(!rows.length){const tr=document.createElement('tr');const c=td('No entries yet.');c.colSpan=9;c.style.textAlign='left';tr.append(c);tb.append(tr)}
+  const mb=$('months');mb.replaceChildren();
+  for(const k of Object.keys(months).sort().reverse()){const m=months[k];const tr=document.createElement('tr');tr.append(td(k),td(String(m.n)),td(money(m.s)),td(money(m.w)),td(money(m.x)));mb.append(tr)}
+  $('wkNote').textContent=rows.some(e=>entryCalc(e).weekendFix)?'* Weekend day: “peak” energy is valued at the off-peak rate, because weekends have no peak period.':'';
+}
+function readEntry(){
+  const e={date:$('lDate').value,peak:num('lPeak'),off:num('lOff'),solar:num('lSolar'),grid:num('lGrid'),exp:num('lExp')};
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date))return [null,'Choose a date.'];
+  for(const k of ['peak','off','solar','grid','exp'])if(!Number.isFinite(e[k])||e[k]<0||e[k]>100)return [null,'Energy values must be between 0 and 100 kWh.'];
+  return [e,''];
+}
+function upsert(e){log=log.filter(x=>x.date!==e.date);log.push(e)}
+function toCSV(){const h='date,peak_out_kwh,offpeak_out_kwh,solar_in_kwh,grid_in_kwh,exported_kwh';return [h,...[...log].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,e.peak,e.off,e.solar,e.grid,e.exp].join(','))].join('\n')}
+function fromCSV(text){
+  const lines=text.trim().split(/\r?\n/);if(!/^date,peak_out_kwh/.test(lines[0]||''))throw new Error('This is not a Home Energy CSV (unexpected header).');
+  let n=0,skip=0;for(const ln of lines.slice(1)){if(!ln.trim())continue;const c=ln.split(',');if(c.length<6){skip++;continue}const e={date:c[0].trim(),peak:+c[1],off:+c[2],solar:+c[3],grid:+c[4],exp:+c[5]};
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||['peak','off','solar','grid','exp'].some(k=>!Number.isFinite(e[k])||e[k]<0||e[k]>100)){skip++;continue}upsert(e);n++}
+  return [n,skip];
+}
+
+/* storage: this browser only */
+function persist(){if(!storeOK)return;try{const s={};for(const id of FIELDS)s[id]=$(id).value;localStorage.setItem(KEY,JSON.stringify({version:2,settings:s,log}))}catch(err){storeOK=false;note()}}
+function restore(){try{const raw=localStorage.getItem(KEY);if(!raw)return;const d=JSON.parse(raw);if(d.version!==2)return;
+  for(const id of FIELDS)if(d.settings&&typeof d.settings[id]==='string')$(id).value=d.settings[id];
+  if(Array.isArray(d.log))for(const e of d.log)if(e&&/^\d{4}-\d{2}-\d{2}$/.test(e.date))upsert({date:e.date,peak:+e.peak||0,off:+e.off||0,solar:+e.solar||0,grid:+e.grid||0,exp:+e.exp||0})}catch(err){storeOK=false}}
+function note(){$('storeNote').textContent=storeOK?'Settings and the log are saved in this browser only. Clearing browser data deletes them, so export a CSV regularly. No cloud account. Alerts are on screen only.':'This browser is not saving data. Export a CSV before closing the page.'}
+
+function update(){
+  const errs=validate();const al=$('alerts');al.replaceChildren();
+  for(const m of errs){const d=document.createElement('div');d.className='alert';d.textContent=m;al.append(d)}
+  if(num('soc')<num('reserve')){const d=document.createElement('div');d.className='alert';d.textContent='Simulated charge is below the reserve. The battery would not discharge further.';al.append(d)}
+  if(errs.length)return;
+  const d=dashboard();plan();health(d);persist();
+}
+
+restore();
+const tomorrow=ymd(new Date(Date.now()+864e5));if(!$('planDate').value)$('planDate').value=tomorrow;$('lDate').value=ymd(new Date());
+for(const id of [...FIELDS,'planDate'])$(id).addEventListener('input',update);
+$('save').addEventListener('click',()=>{const [e,err]=readEntry();if(!e){$('logMsg').textContent=err;return}
+  let msg='Saved '+e.date+'.';if(e.peak+e.off>(e.solar+e.grid)*1.05+0.3)msg+=' Note: more energy out than in. Check the readings (the charge level may have changed overnight).';
+  upsert(e);persist();renderLog();$('logMsg').textContent=msg});
+$('exp').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([toCSV()],{type:'text/csv'}));a.download='home-energy-log.csv';document.body.append(a);a.click();a.remove();$('logMsg').textContent='CSV exported. If nothing downloaded, use Copy CSV.'}catch(err){$('logMsg').textContent='Download blocked here. Use Copy CSV.'}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(toCSV());$('logMsg').textContent='CSV copied.'}catch(err){$('logMsg').textContent='Copy was refused by this browser.'}});
+$('imp').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{const [n,skip]=fromCSV(await f.text());persist();renderLog();$('logMsg').textContent=`Imported ${n} day${n===1?'':'s'}. Days already in the log were replaced.`+(skip?` Skipped ${skip} row${skip===1?'':'s'} that were not valid.`:'')}catch(err){$('logMsg').textContent=err.message}ev.target.value=''});
+note();renderLog();update();
+}
+</script>
+</body>
+</html>
