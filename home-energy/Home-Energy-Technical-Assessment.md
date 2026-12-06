@@ -166,19 +166,51 @@ At most as a **design reference** for screens and explanations (section 5A). It 
 
 ---
 
-## 5A. Prototype code review (deliverable 5)
+## 5A. Prototype review (deliverable 5)
 
-**Status: not done.** The Home Energy `index.html` was not attached to this session. The only `index.html` in the repository is the West Tamar Submission Helper.
+**Basis:** the prototype's on-screen text, supplied on 6 December 2026. The HTML source has **not** been seen, so code quality, security, storage handling and accessibility are still unreviewed. This review covers the calculations, assumptions and content.
 
-To complete this, add the prototype file to the repository (for example `home-energy/prototype/index.html`) or paste it in. I will then assess it against this checklist:
+### 5A.1 What it does well
 
-- Calculations: kWh vs kW confusion, round-trip efficiency applied once and only once, tariff periods defined in **AEST and not shifted for daylight saving** (Aurora defines Tariff 93 peaks in standard time; see section 9), feed-in tariff as opportunity cost, degradation cost per kWh.
-- Data: `localStorage` limits (about 5 MB, cleared with site data, not backed up), no schema versioning, CSV export escaping.
-- Security: no secrets in the page, a Content Security Policy, no `innerHTML` with user input, no external scripts without Subresource Integrity.
-- Mobile and accessibility: viewport, 44 px touch targets, contrast, `prefers-reduced-motion`, chart alternatives in text, VoiceOver labels.
-- Honesty: simulated values clearly labelled as simulated everywhere they appear.
+- The "SIMULATION ONLY — no equipment connected. No commands are sent." banner is honest. Keep this wording standard throughout the real application whenever a value is not measured.
+- It labels its own limits: example rates, a manually entered forecast, savings that exclude fixed charges and battery wear, and alerts that appear on screen only.
+- It needs no cloud account and can export CSV.
+- Measured usable capacity is optional, not assumed.
 
-Expected verdict, to be confirmed: **retain as a design mock-up; replace the data and logic layers** with Home Assistant entities and the tested decision engine.
+### 5A.2 Calculation and assumption problems
+
+| # | Issue | Effect | Fix |
+|---|---|---|---|
+| 1 | **Savings assume every avoided import would have been billed at peak.** | Overstates savings. On Tariff 93, weekends, overnight and weekdays 10 am–4 pm are off-peak (17.02 c, not 36.19 c). | Value each avoided kWh at the rate for its half-hour. Daily totals cannot do this: the log needs peak and off-peak columns, or interval data from Home Assistant. |
+| 2 | **No allowance for forgone feed-in.** Solar stored in the battery would otherwise have earned 9.276 c/kWh. | Overstates savings. | Subtract (solar charged into the battery × feed-in tariff). |
+| 3 | **Round-trip efficiency is an input but not visibly applied to the savings log.** | kWh charged ≠ kWh delivered. | Either log both charged and discharged kWh, or apply the efficiency once, consistently. |
+| 4 | **Grid charging is logged, but how it is costed is unclear.** | Possible double counting or omission. | Subtract grid-charging kWh × the rate when it occurred (normally off-peak). |
+| 5 | **Exports are logged alongside battery savings.** | Export income is solar income, not a battery saving. Mixing them inflates "savings". | Report solar savings and battery savings separately. |
+| 6 | **"6.14 kWh battery" in the header.** | That is nominal capacity. Usable capacity is unverified, and a 2021 pack will have degraded. | Show "6.14 kWh nominal" and a separate "estimated usable" figure, labelled as an estimate. |
+| 7 | **Charge and discharge start times have no time-zone rule.** | Aurora's peak windows are defined in AEST, and the battery's clock ignores daylight saving. Times will be an hour out from October to April. | Store all windows in AEST and display them in local time with a daylight-saving note. |
+| 8 | **Vehicle charging demand accepts any kW value.** | AC charging cannot run below about 1.4 kW (6 A single phase). A smaller "surplus" cannot actually be used. | Treat surplus below 1.4 kW as unusable for the car, and cap at the charger's rating. |
+| 9 | **"Tariff optimisation" strategy** gives no visible wear or loss check. | May recommend grid charging that loses money once losses and wear are counted. | Show the per-kWh comparison (section 9.2), including a configurable wear cost, beside every recommendation. |
+| 10 | **Reserve and target percentages** have no stated limits. | A reserve below the installer's setting, or a target above 100%, could be entered. | Validate: reserve ≥ installer value (once known), target ≤ 100, reserve < target. |
+| 11 | **"Potential surplus" = solar − home load** ignores the battery's own charging. | The figure is genuine surplus only when the battery is full or not charging. | Name it "solar minus load", or subtract the battery's charge power. |
+
+### 5A.3 Worked example of problems 1 and 2
+
+A weekday on which the battery delivers 5.5 kWh: 4.0 kWh during the 4–9 pm peak and 1.5 kWh overnight. It was charged with 5.85 kWh of solar (94% round trip).
+
+- **Prototype's method:** 5.5 × 36.19 c = **$1.99**
+- **Correct method:** (4.0 × 36.19) + (1.5 × 17.02) − (5.85 × 9.276) = 144.8 + 25.5 − 54.3 = **$1.16**
+
+The prototype overstates that day by about 70%. On a weekend the correct figure falls to about $0.40, against a prototype figure of $1.99.
+
+### 5A.4 Storage and data safety (from the visible text)
+
+Browser local storage is the only store. It is limited in size, can be cleared with the browser's site data, and is not backed up. CSV export exists, but no import is visible. One cleared browser loses the whole log, with no way back from an exported file.
+
+### 5A.5 Verdict
+
+**Retain as a design mock-up and a planning calculator; replace its data and calculation layers.** Its screen structure maps well onto the planned Home Assistant dashboards, and its honest labelling should be carried forward. Fix problems 1 to 5 before trusting any savings figure, and do not extend it into the operational system, which should take measured data from Home Assistant.
+
+**Still to do:** a code-level review of the HTML source (security, `localStorage` handling, CSV escaping, accessibility and mobile layout) once the file itself is supplied.
 
 ---
 
@@ -345,7 +377,7 @@ All of these steps are **read-only**. None of them opens equipment or changes an
    Send me the output with the serial numbers removed. That single result settles Stage 2.
 8. **Corporate checks:** search ASIC Connect (free) for Enertek Holdings Pty Ltd and for the warrantor named in your warranty document. Search productsafety.gov.au for "Homepower".
 9. **Ask your installer** (in writing) about warranty support, the inverter's AS/NZS 4777.2 version, your export limit, and whether they hold any Homepower technical documents or a register map.
-10. **Attach the Home Energy prototype** `index.html` so I can complete the code review.
+10. **Attach the Home Energy prototype source file** (`index.html` itself, not its on-screen text) so the code-level review can be completed.
 
 ---
 
@@ -392,7 +424,7 @@ All of these steps are **read-only**. None of them opens equipment or changes an
 
 **Next tasks for whoever continues.**
 
-1. Review the prototype `index.html` once it is supplied (checklist in section 5A).
+1. Fix the prototype's savings calculation (section 5A, problems 1 to 5) and review its HTML source once supplied.
 2. After the owner's Stage 2 results, write the HA configuration: VLAN rules, the integration config, tariff helpers in AEST, and a stale-data template sensor.
 3. Implement the decision engine with tests: a tariff calendar with daylight saving, a value-per-kWh table (section 9.2), a configurable wear cost, a reserve floor, and plain-English explanations.
 4. Re-verify specifications against the manuals. They could not be fetched in this session.
